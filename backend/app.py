@@ -259,15 +259,16 @@ def pick_sql_server():
     return None
 
 
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_LOCAL_SQLITE_DB_PATH = os.path.join(_BASE_DIR, 'dacs.db')
 _VERCEL_DB_PATH = '/tmp/dacs.db'
 
 def _ensure_vercel_sqlite_db():
     import shutil
     if not os.path.exists(_VERCEL_DB_PATH):
-        base_dir = os.path.dirname(os.path.abspath(__file__))
         candidates = [
-            os.path.join(base_dir, 'instance', 'dacs.db'),
-            os.path.join(base_dir, 'dacs.db'),
+            os.path.join(_BASE_DIR, 'instance', 'dacs.db'),
+            _LOCAL_SQLITE_DB_PATH,
         ]
         for src in candidates:
             if os.path.exists(src):
@@ -287,7 +288,7 @@ def build_database_uri():
         return f"sqlite:////{_ensure_vercel_sqlite_db().lstrip('/')}"
 
     if db_mode == 'sqlite':
-        return 'sqlite:///dacs.db'
+        return f"sqlite:///{_LOCAL_SQLITE_DB_PATH}"
 
     if pyodbc is not None:
         server = pick_sql_server()
@@ -301,7 +302,7 @@ def build_database_uri():
             )
             return f"mssql+pyodbc:///?odbc_connect={quote_plus(connection_string)}"
 
-    return 'sqlite:///dacs.db'
+    return f"sqlite:///{_LOCAL_SQLITE_DB_PATH}"
 
 
 app.config['SQLALCHEMY_DATABASE_URI'] = build_database_uri()
@@ -315,7 +316,7 @@ from sqlalchemy.engine import Engine
 @event.listens_for(Engine, "connect")
 def attach_sqlite_dbo(dbapi_connection, connection_record):
     try:
-        db_target = _VERCEL_DB_PATH if os.getenv('VERCEL') else 'dacs.db'
+        db_target = _VERCEL_DB_PATH if os.getenv('VERCEL') else _LOCAL_SQLITE_DB_PATH
         cursor = dbapi_connection.cursor()
         cursor.execute(f"ATTACH DATABASE '{db_target}' AS dbo")
         cursor.close()

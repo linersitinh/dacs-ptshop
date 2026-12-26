@@ -180,3 +180,35 @@ $env:DB_MODE="sqlite"
 ..\.venv\Scripts\python.exe app.py
 ```
 Mở trình duyệt và truy cập: **[http://localhost:5000](http://localhost:5000)**
+
+---
+
+## 🌐 Triển Khai Public Giữ Nguyên SQLite & Ảnh Upload
+
+Dự án đã kèm sẵn `wsgi.py`, `Procfile` và `gunicorn` để deploy nguyên bản (mua hàng, trừ kho, đăng ký, admin, căng vợt đều lưu bền vững):
+
+### A. PythonAnywhere (Miễn phí)
+1. Đăng ký tài khoản tại [pythonanywhere.com](https://www.pythonanywhere.com) và mở **Bash console**:
+   ```bash
+   git clone https://github.com/linersitinh/dacs-ptshop.git
+   cd dacs-ptshop
+   python3.12 -m venv .venv
+   source .venv/bin/activate
+   pip install -r backend/requirements.txt
+   ```
+2. Vào tab **Web** → **Add a new web app** → chọn **Manual configuration** → **Python 3.12**.
+3. Trong mục **Virtualenv**, điền: `/home/<username>/dacs-ptshop/.venv`.
+4. Bấm mở file **WSGI configuration file**, thay nội dung bằng:
+   ```python
+   import sys
+   project_home = '/home/<username>/dacs-ptshop'
+   if project_home not in sys.path:
+       sys.path.insert(0, project_home)
+   from wsgi import application
+   ```
+5. Bấm **Reload** → mở `https://<username>.pythonanywhere.com`.
+
+### B. Railway
+1. Kết nối repo `linersitinh/dacs-ptshop` trên [railway.app](https://railway.app) (tự nhận `Procfile` và `requirements.txt`).
+2. Thêm biến môi trường `DB_MODE=sqlite` (và `SECRET_KEY`, `GEMINI_API_KEY` nếu cần).
+3. Deploy — toàn bộ chức năng chạy với `gunicorn wsgi:app`.
