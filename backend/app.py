@@ -259,7 +259,33 @@ def pick_sql_server():
     return None
 
 
+_VERCEL_DB_PATH = '/tmp/dacs.db'
+
+def _ensure_vercel_sqlite_db():
+    import shutil
+    if not os.path.exists(_VERCEL_DB_PATH):
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        candidates = [
+            os.path.join(base_dir, 'instance', 'dacs.db'),
+            os.path.join(base_dir, 'dacs.db'),
+        ]
+        for src in candidates:
+            if os.path.exists(src):
+                shutil.copy2(src, _VERCEL_DB_PATH)
+                break
+    return _VERCEL_DB_PATH
+
+
 def build_database_uri():
+    if os.getenv('DATABASE_URL'):
+        uri = os.getenv('DATABASE_URL')
+        if uri.startswith('postgres://'):
+            uri = uri.replace('postgres://', 'postgresql://', 1)
+        return uri
+
+    if os.getenv('VERCEL'):
+        return f"sqlite:////{_ensure_vercel_sqlite_db().lstrip('/')}"
+
     if db_mode == 'sqlite':
         return 'sqlite:///dacs.db'
 
@@ -289,8 +315,9 @@ from sqlalchemy.engine import Engine
 @event.listens_for(Engine, "connect")
 def attach_sqlite_dbo(dbapi_connection, connection_record):
     try:
+        db_target = _VERCEL_DB_PATH if os.getenv('VERCEL') else 'dacs.db'
         cursor = dbapi_connection.cursor()
-        cursor.execute("ATTACH DATABASE 'dacs.db' AS dbo")
+        cursor.execute(f"ATTACH DATABASE '{db_target}' AS dbo")
         cursor.close()
     except Exception:
         pass
