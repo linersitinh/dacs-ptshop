@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+
+{% block title %}Đăng Ký | PT Sports{% endblock %}
+
+{% block content %}
+<div class="container my-5 py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
+        <div class="card-header bg-dark text-white text-center py-4 border-0">
+          <h3 class="fw-bolder mb-0 text-uppercase"><i class="fas fa-user-plus me-2 text-danger"></i>Đăng Ký Tài Khoản</h3>
+        </div>
+        <div class="card-body p-4 p-md-5 bg-white">
+          <form method="POST" action="{{ url_for('register') }}" id="registerForm">
+            <div class="mb-3">
+              <label class="form-label fw-bold text-uppercase small text-muted"><i class="fas fa-user border-0 me-2"></i>Họ tên <span class="text-danger">*</span></label>
+              <input type="text" class="form-control form-control-lg bg-light border-0 shadow-none fw-semibold" name="name" required minlength="2" maxlength="100" value="{{ form_data.name if form_data else '' }}" placeholder="Nguyễn Văn A">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold text-uppercase small text-muted"><i class="fas fa-envelope me-2"></i>Email <span class="text-danger">*</span></label>
+              <input type="email" class="form-control form-control-lg bg-light border-0 shadow-none fw-semibold" name="email" required maxlength="254" value="{{ form_data.email if form_data else '' }}" placeholder="email@example.com">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold text-uppercase small text-muted"><i class="fas fa-phone me-2"></i>Số điện thoại <span class="text-muted fw-normal text-lowercase">(tùy chọn)</span></label>
+              <input type="tel" class="form-control form-control-lg bg-light border-0 shadow-none fw-semibold" name="phone" pattern="^(0|\+84)[35789][0-9]{8}$" title="Số điện thoại Việt Nam gồm 10 chữ số (bắt đầu bằng 03, 05, 07, 08, 09 hoặc +84)" value="{{ form_data.phone if form_data else '' }}" placeholder="0912345678">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold text-uppercase small text-muted"><i class="fas fa-lock me-2"></i>Mật khẩu <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <input type="password" class="form-control form-control-lg bg-light border-0 shadow-none fw-semibold" name="password" id="regPassword" required minlength="8" maxlength="64" placeholder="Tối thiểu 8 ký tự (Hoa, thường, số, đặc biệt)">
+                <button class="btn btn-light border-0" type="button" onclick="togglePwd('regPassword', this)" aria-label="Ẩn/hiện mật khẩu"><i class="fas fa-eye"></i></button>
+              </div>
+              <small class="text-muted d-block mt-1">8–64 ký tự, gồm ít nhất 1 chữ hoa, 1 chữ thường, 1 số và 1 ký tự đặc biệt.</small>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold text-uppercase small text-muted"><i class="fas fa-check-double me-2"></i>Nhập lại mật khẩu <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <input type="password" class="form-control form-control-lg bg-light border-0 shadow-none fw-semibold" name="confirm_password" id="regConfirmPassword" required minlength="8" maxlength="64" placeholder="Nhập lại đúng mật khẩu">
+                <button class="btn btn-light border-0" type="button" onclick="togglePwd('regConfirmPassword', this)" aria-label="Ẩn/hiện mật khẩu"><i class="fas fa-eye"></i></button>
+              </div>
+              <div class="invalid-feedback d-none fw-semibold" id="regPwdMismatch">Mật khẩu nhập lại không khớp.</div>
+            </div>
+            <div class="form-check mb-4">
+              <input class="form-check-input shadow-none" type="checkbox" id="agreeTerms" name="agree_terms" required>
+              <label class="form-check-label small fw-semibold" for="agreeTerms">
+                Tôi đồng ý với <span class="text-danger">Điều khoản sử dụng dịch vụ</span> <span class="text-danger">*</span>
+              </label>
+            </div>
+            <button type="submit" id="registerSubmitBtn" class="btn btn-danger btn-lg w-100 fw-bold text-uppercase py-3 rounded-pill hover-scale shadow-sm">
+              Hoàn Tất Đăng Ký <i class="fas fa-check-circle ms-2"></i>
+            </button>
+          </form>
+          <script>
+            function togglePwd(id, btn) {
+              var input = document.getElementById(id);
+              var icon = btn.querySelector('i');
+              if (input.type === 'password') { input.type = 'text'; icon.className = 'fas fa-eye-slash'; }
+              else { input.type = 'password'; icon.className = 'fas fa-eye'; }
+            }
+            (function() {
+              var form = document.getElementById('registerForm');
+              var pw = document.getElementById('regPassword');
+              var cpw = document.getElementById('regConfirmPassword');
+              var msg = document.getElementById('regPwdMismatch');
+              function checkMatch() {
+                if (cpw.value && pw.value !== cpw.value) {
+                  msg.classList.remove('d-none');
+                  cpw.setCustomValidity('Mật khẩu nhập lại không khớp.');
+                } else {
+                  msg.classList.add('d-none');
+                  cpw.setCustomValidity('');
+                }
+              }
+              pw.addEventListener('input', checkMatch);
+              cpw.addEventListener('input', checkMatch);
+              cpw.addEventListener('blur', checkMatch);
+              form.addEventListener('submit', function() {
+                checkMatch();
+                if (form.checkValidity()) {
+                  var btn = document.getElementById('registerSubmitBtn');
+                  btn.disabled = true;
+                }
+              });
+            })();
+          </script>
+          <div class="text-center mt-4">
+            <p class="text-muted fw-semibold small mb-3">Hoặc đăng ký nhanh bằng</p>
+            <div class="d-flex justify-content-center gap-3 mb-4">
+              <a href="{{ url_for('login_google') }}" class="btn btn-outline-danger fw-bold rounded-pill px-4 hover-scale">
+                <i class="fab fa-google me-2"></i> Google
+              </a>
+              <a href="{{ url_for('login_facebook') }}" class="btn btn-outline-primary fw-bold rounded-pill px-4 hover-scale">
+                <i class="fab fa-facebook-f me-2"></i> Facebook
+              </a>
+            </div>
+
+            <p class="text-muted fw-semibold small">Đã có tài khoản?</p>
+            <a href="{{ url_for('login') }}" class="btn btn-outline-dark fw-bold rounded-pill px-4 text-uppercase">Vào Đăng Nhập</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

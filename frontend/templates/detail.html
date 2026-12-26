@@ -1,0 +1,539 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ product.name }} | PT Sports{% endblock %}
+
+{% block content %}
+<div class="container my-4 my-md-5">
+  <!-- Breadcrumb -->
+  <nav aria-label="Breadcrumb" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+      <li class="breadcrumb-item"><a href="{{ url_for('index') }}" class="text-decoration-none text-muted">Trang chủ</a></li>
+      <li class="breadcrumb-item"><a href="{{ url_for('product', category=product.category) }}" class="text-decoration-none text-muted">{{ product.category }}</a></li>
+      <li class="breadcrumb-item active fw-semibold text-truncate" style="max-width: 260px;" aria-current="page">{{ product.name }}</li>
+    </ol>
+  </nav>
+
+  {% set is_racket = 'vợt' in (product.category or '')|lower %}
+
+  <!-- Khối chính PDP -->
+  <div class="pdp-shell p-3 p-md-5 mb-5">
+    <div class="row g-4 g-lg-5">
+      <!-- Cột ảnh -->
+      <div class="col-lg-6">
+        <div class="position-relative pdp-image-stage">
+          {% if product.is_sale and product.discount_percent > 0 %}
+          <div class="position-absolute top-0 start-0 m-3 z-3 d-flex flex-column gap-1">
+            <span class="badge bg-danger px-3 py-1 fw-bold rounded-pill">-{{ product.discount_percent }}%</span>
+            {% if product.sale_end %}
+            <span class="badge bg-dark px-2 py-1 rounded-pill fw-medium" data-sale-end="{{ product.sale_end }}"><i class="fas fa-spinner fa-spin"></i></span>
+            {% endif %}
+          </div>
+          {% endif %}
+          <img src="{{ url_for('static', filename='img/' + product.image) }}" id="mainProductImage" class="img-fluid rounded" alt="{{ product.name }}">
+        </div>
+
+        {% if product.additional_images %}
+        <div class="d-flex gap-2 mt-3 justify-content-center flex-wrap">
+          <img src="{{ url_for('static', filename='img/' + product.image) }}"
+               data-index="0"
+               alt="{{ product.name }} — ảnh chính"
+               class="rounded cursor-pointer thumbnail-img border border-2 border-primary"
+               style="width: 72px; height: 72px; object-fit: cover;"
+               onclick="document.getElementById('mainProductImage').src=this.src; document.querySelectorAll('.thumbnail-img').forEach(el=>{el.classList.remove('border-primary'); el.classList.add('border-transparent');}); this.classList.remove('border-transparent'); this.classList.add('border-primary');">
+          {% for img in product.additional_images.split(',') %}
+            {% if img.strip() %}
+            <img src="{{ url_for('static', filename='img/' + img.strip()) }}"
+                 data-index="{{ loop.index }}"
+                 alt="{{ product.name }} — ảnh {{ loop.index + 1 }}"
+                 class="rounded cursor-pointer thumbnail-img border border-2 border-transparent"
+                 style="width: 72px; height: 72px; object-fit: cover;"
+                 onclick="document.getElementById('mainProductImage').src=this.src; document.querySelectorAll('.thumbnail-img').forEach(el=>{el.classList.remove('border-primary'); el.classList.add('border-transparent');}); this.classList.remove('border-transparent'); this.classList.add('border-primary');">
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Cột thông tin & thao tác mua -->
+      <div class="col-lg-6 d-flex flex-column">
+        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+          <span class="badge bg-light text-dark border fw-semibold">{{ product.category }}</span>
+          {% if product.brand %}
+          <a href="{{ url_for('product', brand=product.brand) }}" class="badge bg-light text-accent border text-decoration-none fw-bold">
+            {{ product.brand }}
+          </a>
+          {% endif %}
+          <span class="small text-muted">Mã: <strong>{{ product.id }}</strong></span>
+          {% if sold_count is defined and sold_count > 0 %}
+          <span class="small text-muted">&bull; Đã bán <strong>{{ sold_count }}</strong></span>
+          {% endif %}
+        </div>
+
+        <h1 class="h2 fw-bold mb-3">{{ product.name }}</h1>
+
+        <!-- Giá kèm điều kiện giảm (nếu có) -->
+        <div class="d-flex align-items-baseline gap-3 flex-wrap mb-3 pb-3 border-bottom">
+          <span class="pdp-price-now">{{ product.price | replace('₫', 'VNĐ') | replace('VND', 'VNĐ') }}</span>
+          {% if product.is_sale and product.discount_percent > 0 %}
+          <span class="pdp-price-old">{{ product.original_price | replace('₫', 'VNĐ') | replace('VND', 'VNĐ') }}</span>
+          <span class="badge bg-danger rounded-pill px-2 py-1">Giảm {{ product.discount_percent }}%</span>
+          {% endif %}
+        </div>
+
+        <!-- Tóm tắt 1 đoạn ngắn -->
+        {% if product.desc %}
+        <p class="text-muted mb-4" style="white-space: pre-line; line-height: 1.6;">{{ product.desc.replace('- ', '\n- ').replace('\n\n', '\n').strip() }}</p>
+        {% endif %}
+
+        <!-- Size selector (giữ nguyên hook cho main.js) -->
+        {% if product.sizes %}
+        <div class="mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <label class="form-label fw-bold small text-uppercase mb-0">Kích cỡ (Size) <span class="text-danger">*</span></label>
+            <span id="selectedSizeStock" class="small fw-bold"></span>
+          </div>
+          <div class="d-flex gap-2 flex-wrap" id="sizeOptions">
+            {% for size in product.sizes.split(',') %}
+              {% set size_clean = size.strip() %}
+              {% if size_clean %}
+                {% set size_stock = product.sizes_stock.get(size_clean, None) if product.sizes_stock else None %}
+                {% if size_stock is not none and size_stock <= 0 %}
+                <button type="button"
+                        class="btn btn-outline-secondary fw-semibold rounded px-3 py-2 size-btn out-of-stock"
+                        data-size="{{ size_clean }}"
+                        data-stock="0"
+                        title="Size {{ size_clean }} đã hết hàng"
+                        style="opacity: 0.55; text-decoration: line-through;">
+                  {{ size_clean }} (Hết)
+                </button>
+                {% else %}
+                <button type="button"
+                        class="btn btn-outline-dark fw-semibold rounded px-3 py-2 size-btn"
+                        data-size="{{ size_clean }}"
+                        data-stock="{{ size_stock if size_stock is not none else product.stock }}">
+                  {{ size_clean }}
+                  {% if size_stock is not none %}
+                    {% if size_stock <= 5 %}
+                      <span class="badge bg-warning text-dark ms-1" style="font-size: 0.68rem;">Còn {{ size_stock }}</span>
+                    {% else %}
+                      <span class="badge bg-light text-muted border ms-1" style="font-size: 0.68rem;">{{ size_stock }}</span>
+                    {% endif %}
+                  {% endif %}
+                </button>
+                {% endif %}
+              {% endif %}
+            {% endfor %}
+          </div>
+          <div id="sizeStockNotice" class="mt-2 small text-muted">
+            Chọn size để xem tồn kho và mở nút thêm vào giỏ.
+          </div>
+        </div>
+        {% else %}
+        <div class="mb-3 small">
+          <span class="text-muted">Tình trạng kho:</span>
+          {% if product.stock > 10 %}
+          <span class="fw-bold text-success">Còn {{ product.stock }} sản phẩm</span>
+          {% elif product.stock > 0 %}
+          <span class="fw-bold text-warning">Sắp hết — chỉ còn {{ product.stock }} sản phẩm</span>
+          {% else %}
+          <span class="fw-bold text-danger">Hết hàng</span>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Color selector -->
+        {% if product.colors %}
+        <div class="mb-4">
+          <label class="form-label fw-bold small text-uppercase">Màu sắc</label>
+          <div class="d-flex gap-2 flex-wrap" id="colorOptions">
+            {% for color in product.colors.split(',') %}
+            {% if color.strip() %}
+            <button type="button"
+                    data-index="{{ loop.index0 }}"
+                    class="btn btn-outline-dark fw-semibold rounded px-3 py-2 color-btn"
+                    onclick="let thumb = document.querySelector('.thumbnail-img[data-index=\'{{ loop.index0 }}\']'); if(thumb) thumb.click();">
+              {{ color.strip() }}
+            </button>
+            {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Số lượng (giữ giới hạn ngay cạnh nút) -->
+        <div class="mb-4 d-flex flex-wrap align-items-center gap-3">
+          <label class="form-label fw-bold small text-uppercase mb-0">Số lượng</label>
+          <div class="input-group" style="width: 132px;">
+            <button class="btn btn-outline-dark fw-bold px-3" type="button" id="qtyMinus" aria-label="Giảm số lượng">&minus;</button>
+            <input type="text" class="form-control text-center fw-bold" value="1" id="qtyInput" min="1" max="{{ product.stock if product.stock > 0 else 1 }}" aria-label="Số lượng" readonly>
+            <button class="btn btn-outline-dark fw-bold px-3" type="button" id="qtyPlus" aria-label="Tăng số lượng">+</button>
+          </div>
+          <span class="small text-muted" id="qtyMaxNotice">
+            {% if product.sizes %}
+              Chọn size để xem số lượng tối đa của size đó (tổng: {{ product.stock }}).
+            {% elif product.stock > 0 %}
+              Tối đa {{ product.stock }} sản phẩm
+            {% else %}
+              Tạm hết hàng
+            {% endif %}
+          </span>
+        </div>
+
+        <!-- Hành động chính: 2–4 từ/nút -->
+        <div class="d-flex gap-2 flex-wrap mb-4">
+          {% if product.stock <= 0 %}
+          <button class="btn btn-secondary btn-lg flex-fill fw-bold rounded-pill py-3" disabled>
+            Hết hàng
+          </button>
+          {% else %}
+          <button class="btn btn-primary btn-lg flex-fill fw-bold rounded-pill py-3" id="addToCartBtn" data-id="{{ product.id }}" data-title="{{ product.name }}">
+            <i class="fas fa-cart-plus me-2"></i>Thêm vào giỏ
+          </button>
+          {% endif %}
+          <button type="button"
+                  class="btn btn-outline-danger btn-lg rounded-pill px-4 py-3 btn-wishlist-toggle"
+                  data-product-id="{{ product.id }}"
+                  title="Lưu yêu thích"
+                  aria-label="Lưu yêu thích">
+            <i class="far fa-heart"></i>
+          </button>
+        </div>
+
+        <!-- Liên kết đặt căng cước cho vợt -->
+        {% if is_racket %}
+        <div class="pdp-service-box mt-auto">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+              <div class="fw-bold small mb-1"><i class="fas fa-tools text-accent me-1"></i>Dịch vụ căng cước theo vợt</div>
+              <div class="small text-muted">
+                {% if product.racket_max_tension %}
+                  Giới hạn khung: tối đa <strong>{{ product.racket_max_tension }} LBS</strong>.
+                {% else %}
+                  Mức căng chọn trong khoảng 20–32 LBS.
+                {% endif %}
+                Đơn căng dây thêm 1–2 ngày làm việc.
+              </div>
+            </div>
+            <a href="{{ url_for('stringing_booking') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold">
+              Đặt lịch căng
+            </a>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Bảng thông số kỹ thuật chuẩn hóa (chỉ hiện đầy đủ khi có dữ liệu) -->
+    {% if is_racket or product.racket_weight or product.racket_balance or product.racket_stiffness or product.racket_max_tension or product.gender %}
+    <div class="mt-5 pt-4 border-top">
+      <h2 class="h5 fw-bold mb-3">Thông số kỹ thuật</h2>
+      <div class="row">
+        <div class="col-lg-8">
+          <table class="pdp-spec-table rounded overflow-hidden border">
+            <tbody>
+              <tr>
+                <th>Mã sản phẩm</th>
+                <td>{{ product.id }}</td>
+              </tr>
+              <tr>
+                <th>Thương hiệu</th>
+                <td>{{ product.brand or 'Đang cập nhật' }}</td>
+              </tr>
+              {% if is_racket %}
+              <tr>
+                <th>Trọng lượng</th>
+                <td>{{ product.racket_weight or 'Đang cập nhật' }}</td>
+              </tr>
+              <tr>
+                <th>Điểm cân bằng</th>
+                <td>{{ product.racket_balance or 'Đang cập nhật' }}</td>
+              </tr>
+              <tr>
+                <th>Độ cứng thân vợt</th>
+                <td>{{ product.racket_stiffness or 'Đang cập nhật' }}</td>
+              </tr>
+              <tr>
+                <th>Mức căng tối đa</th>
+                <td>{% if product.racket_max_tension %}{{ product.racket_max_tension }} LBS (~ {{ "%.1f"|format(product.racket_max_tension * 0.4536) }} kg){% else %}Đang cập nhật{% endif %}</td>
+              </tr>
+              {% endif %}
+              {% if product.gender %}
+              <tr>
+                <th>Giới tính</th>
+                <td>{{ product.gender }}</td>
+              </tr>
+              {% endif %}
+              <tr>
+                <th>{% if product.sizes %}Tổng tồn kho (tất cả size){% else %}Tồn kho hiện tại{% endif %}</th>
+                <td>{% if product.stock > 0 %}{{ product.stock }} sản phẩm{% else %}Hết hàng{% endif %}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Gợi ý phụ kiện / giày phù hợp -->
+{% if cross_sell_products and cross_sell_products|length > 0 %}
+<section class="container my-5">
+  <div class="p-4 rounded-4 border bg-white shadow-sm">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 pb-3 border-bottom gap-2">
+      <div>
+        <h2 class="h5 fw-bold mb-1">Sản phẩm đi kèm</h2>
+        <p class="small text-muted mb-0">Gợi ý tương thích với {{ product.name }}.</p>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      {% for cs in cross_sell_products %}
+      <div class="col-6 col-md-3">
+        <div class="card h-100 product-card">
+          <div class="product-img-wrap p-3 text-center" style="height: 190px;">
+            <a href="{{ url_for('detail', product_id=cs.id) }}">
+              <img src="{{ url_for('static', filename='img/' + cs.image) }}" class="img-fluid h-100 hover-scale-img" alt="{{ cs.name }}" style="object-fit: contain;">
+            </a>
+          </div>
+          <div class="card-body p-3 d-flex flex-column">
+            <span class="product-cat-label mb-1">{{ cs.category }}</span>
+            <h3 class="h6 card-title fw-bold text-truncate mb-1" title="{{ cs.name }}">
+              <a href="{{ url_for('detail', product_id=cs.id) }}">{{ cs.name }}</a>
+            </h3>
+            <div class="fw-bold price-text mb-2">{{ cs.price }}</div>
+            <p class="small text-muted mb-3 flex-grow-1" style="font-size: 12px;">
+              {{ cs.cross_sell_reason }}
+            </p>
+            <div class="d-flex gap-2 mt-auto">
+              <a href="{{ url_for('detail', product_id=cs.id) }}" class="btn btn-outline-dark btn-sm flex-grow-1">Xem</a>
+              <button type="button" class="btn btn-primary btn-sm flex-grow-1 btn-cross-add" data-pid="{{ cs.ProductID }}">
+                Thêm giỏ
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.btn-cross-add').forEach(btn => {
+    btn.addEventListener('click', async function() {
+      const pid = this.getAttribute('data-pid');
+      const orig = this.innerHTML;
+      this.disabled = true;
+      this.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+      try {
+        const res = await fetch('/cart/api/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ product_id: parseInt(pid), quantity: 1, size: '', color: '' })
+        });
+        const d = await res.json();
+        if (d.success) {
+          this.classList.replace('btn-primary', 'btn-success');
+          this.innerHTML = '<i class="fas fa-check me-1"></i>Đã thêm';
+          if (typeof fetchCart === 'function') fetchCart();
+          else if (typeof loadCart === 'function') loadCart();
+          else if (typeof window.ptUpdateCartCount === 'function') window.ptUpdateCartCount();
+        } else {
+          alert(d.error || d.message || 'Không thể thêm sản phẩm vào giỏ.');
+          this.innerHTML = orig;
+        }
+      } catch (e) {
+        alert('Lỗi kết nối. Vui lòng thử lại.');
+        this.innerHTML = orig;
+      }
+      setTimeout(() => { this.disabled = false; }, 900);
+    });
+  });
+});
+</script>
+{% endif %}
+
+<!-- Sản phẩm cùng loại -->
+{% if products and products|length > 0 %}
+<section class="container my-5">
+  <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+    <h2 class="h5 fw-bold mb-0">Sản phẩm cùng loại</h2>
+  </div>
+  <div class="row g-3">
+    {% for related in products %}
+    <div class="col-6 col-md-3">
+      <div class="card h-100 product-card">
+        <div class="product-img-wrap p-3 text-center" style="height: 210px;">
+          <a href="{{ url_for('detail', product_id=related.id) }}">
+            <img src="{{ url_for('static', filename='img/' + related.image) }}" class="img-fluid h-100 hover-scale-img" alt="{{ related.name }}" style="object-fit: contain;">
+          </a>
+        </div>
+        <div class="card-body p-3 d-flex flex-column">
+          <h3 class="h6 card-title fw-bold text-truncate mb-1" title="{{ related.name }}">
+            <a href="{{ url_for('detail', product_id=related.id) }}">{{ related.name }}</a>
+          </h3>
+          <div class="fw-bold price-text">{{ "{:,.0f}".format(related.price_raw).replace(',', '.') }} VNĐ</div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Đánh giá sản phẩm -->
+<section class="container my-5 pb-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-9">
+      <h2 class="h4 fw-bold mb-4 pb-2 border-bottom">Đánh giá sản phẩm</h2>
+
+      <!-- Form gửi đánh giá -->
+      <div class="card mb-4 border shadow-sm">
+        <div class="card-body p-4">
+          {% if user_name or session.get('user_name') %}
+          <h3 class="h6 fw-bold mb-1">Gửi đánh giá</h3>
+          <p class="small text-muted mb-3">Chỉ tài khoản đã mua và nhận hàng thành công (trạng thái Hoàn thành) mới gửi được đánh giá.</p>
+          <form action="{{ url_for('add_review', product_id=product.id) }}" method="POST">
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Số sao (1–5) <span class="text-danger">*</span></label>
+              <select class="form-select w-auto fw-semibold" name="rating" required>
+                <option value="5">5 sao — Rất tốt</option>
+                <option value="4">4 sao — Tốt</option>
+                <option value="3">3 sao — Bình thường</option>
+                <option value="2">2 sao — Chưa hài lòng</option>
+                <option value="1">1 sao — Kém</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Nội dung đánh giá <span class="text-danger">*</span></label>
+              <textarea class="form-control" name="comment" id="reviewCommentInput" rows="4" required minlength="10" maxlength="1000" placeholder="Nhận xét về độ bền, cảm giác cầm, form giày hoặc giao hàng (10–1.000 ký tự)."></textarea>
+              <small class="text-muted"><span id="reviewCharCount">0</span>/1.000 ký tự (tối thiểu 10 ký tự)</small>
+            </div>
+            <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
+              Gửi đánh giá
+            </button>
+          </form>
+          <script>
+            (function(){
+              var ta = document.getElementById('reviewCommentInput');
+              var cnt = document.getElementById('reviewCharCount');
+              if (ta && cnt) {
+                ta.addEventListener('input', function(){ cnt.textContent = ta.value.length; });
+              }
+            })();
+          </script>
+          {% else %}
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+              <h3 class="h6 fw-bold mb-1">Đăng nhập để gửi đánh giá</h3>
+              <p class="small text-muted mb-0">Chỉ áp dụng cho đơn hàng đã hoàn thành.</p>
+            </div>
+            <a href="{{ url_for('login', next=request.path) }}" class="btn btn-primary rounded-pill px-4">
+              Đăng nhập
+            </a>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Tóm tắt NLP -->
+      {% if review_analysis %}
+      <div class="card border shadow-sm mb-4 overflow-hidden">
+        <div class="card-header bg-surface-2 border-bottom py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div class="fw-bold small text-uppercase">Tổng hợp nhận xét theo khía cạnh</div>
+          <span class="badge bg-success rounded-pill px-3 py-1">
+            {{ review_analysis.overall_positive }}% tích cực ({{ review_analysis.total_reviews }} đánh giá)
+          </span>
+        </div>
+        <div class="card-body p-4">
+          <p class="small p-3 bg-light rounded-3 border mb-4">{{ review_analysis.summary }}</p>
+
+          <div class="row g-3 mb-4">
+            {% for asp in review_analysis.aspects %}
+            <div class="col-md-6">
+              <div class="p-3 bg-light rounded-3 border h-100">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="fw-bold small">{{ asp.name }}</span>
+                  <span class="badge {% if asp.positive_pct >= 80 %}bg-success{% elif asp.positive_pct >= 60 %}bg-info text-dark{% else %}bg-warning text-dark{% endif %} rounded-pill">
+                    {{ asp.positive_pct }}%
+                  </span>
+                </div>
+                <div class="progress" style="height: 6px;">
+                  <div class="progress-bar {% if asp.positive_pct >= 80 %}bg-success{% elif asp.positive_pct >= 60 %}bg-info{% else %}bg-warning{% endif %}"
+                       role="progressbar" style="width: {{ asp.positive_pct }}%"></div>
+                </div>
+                <small class="text-muted d-block mt-1">Nhắc tới trong {{ asp.mention_count }} nhận xét</small>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="p-3 rounded-3 border h-100" style="background: var(--accent-soft);">
+                <h4 class="h6 fw-bold text-accent mb-2">Điểm được khen</h4>
+                <ul class="mb-0 ps-3 small">
+                  {% for pro in review_analysis.pros %}
+                  <li class="mb-1">{{ pro }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="p-3 rounded-3 border h-100" style="background: var(--warn-soft);">
+                <h4 class="h6 fw-bold mb-2" style="color: var(--warn);">Điểm cần lưu ý</h4>
+                <ul class="mb-0 ps-3 small">
+                  {% for con in review_analysis.cons %}
+                  <li class="mb-1">{{ con }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Danh sách đánh giá -->
+      <h3 class="h6 fw-bold mb-3">Nhận xét gần đây</h3>
+      {% if reviews %}
+        <div class="list-group border rounded-3 overflow-hidden shadow-sm">
+        {% for review in reviews %}
+          <div class="list-group-item border-0 border-bottom p-4">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold"
+                     style="width: 36px; height: 36px; background: var(--accent-soft); color: var(--accent);">
+                  {{ (review.User.Name[:1] if review.User and review.User.Name else 'K')|upper }}
+                </div>
+                <div>
+                  <div class="fw-bold small d-flex align-items-center gap-2 flex-wrap">
+                    <span>{{ review.User.Name }}</span>
+                    <span class="badge rounded-pill border fw-semibold" style="background: var(--accent-soft); color: var(--accent); font-size: 10px;">
+                      <i class="fas fa-check me-1"></i>Đã mua hàng
+                    </span>
+                  </div>
+                  <div class="text-warning small">
+                    {% for i in range(review.Rating) %}<i class="fas fa-star"></i>{% endfor %}
+                    {% for i in range(5 - review.Rating) %}<i class="far fa-star text-muted opacity-25"></i>{% endfor %}
+                  </div>
+                </div>
+              </div>
+              <small class="text-muted">{{ review.CreatedAt.strftime('%d/%m/%Y %H:%M') }}</small>
+            </div>
+            <p class="mb-0 small" style="padding-left: 44px; line-height: 1.55;">{{ review.Comment }}</p>
+          </div>
+        {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-5 bg-white rounded-3 border">
+          <p class="fw-bold mb-1">Chưa có đánh giá nào.</p>
+          <p class="small text-muted mb-0">Người mua đã nhận hàng có thể gửi đánh giá đầu tiên.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

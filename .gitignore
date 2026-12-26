@@ -1,0 +1,35 @@
+# Môi trường ảo (Virtual Environment)
+.venv/
+venv/
+env/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE / Editor
+.vs/
+.vscode/
+.idea/
+
+# Biến môi trường & Mật khẩu (CỰC KỲ QUAN TRỌNG)
+.env
+.env.*
+
+# Cơ sở dữ liệu (Database)
+*.sqlite3
+*.db
+!backend/dacs.db
+!backend/instance/dacs.db
+*.mdf
+*.ldf
+instance/
+!backend/instance/
+!backend/instance/dacs.db
+
+# Các file tạm và log
+*.log
+tmp/
+temp/
+scratch/
