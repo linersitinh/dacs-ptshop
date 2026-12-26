@@ -143,32 +143,40 @@ dacs/
 ## 🚀 Hướng Dẫn Cài Đặt & Chạy Dự Án
 
 ### 1. Yêu cầu môi trường
-- Python 3.10+ (Khuyến nghị Python 3.12+)
-- Microsoft SQL Server + ODBC Driver 17 for SQL Server (hoặc sử dụng SQLite mặc định nếu không cấu hình SQL Server)
+- Python **3.11 – 3.12** *(khuyến nghị nếu muốn cài cả `google-generativeai`; Python 3.14 vẫn chạy đầy đủ web chính với fallback AI)*
+- Không bắt buộc cài SQL Server — repo đã kèm sẵn CSDL SQLite mẫu (`backend/instance/dacs.db`) với **158 sản phẩm** và toàn bộ hình ảnh.
 
 ### 2. Cài đặt thư viện
+**Linux / macOS:**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+```
+**Windows (PowerShell):**
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r backend/requirements.txt
 ```
 
-### 3. Cấu hình biến môi trường (`backend/.env`)
-Tạo hoặc cập nhật file `backend/.env` với các khóa cấu hình:
-```env
-GEMINI_API_KEY=your_gemini_api_key
-DB_SERVER=YOUR_SERVER\SQLEXPRESS
-DB_NAME=PTShop
-SECRET_KEY=your_secret_key
-VNPAY_TMN_CODE=your_vnpay_tmn_code
-VNPAY_HASH_SECRET=your_vnpay_hash_secret
-VNPAY_PAYMENT_URL=https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+### 3. Cấu hình biến môi trường (tùy chọn)
+Sao chép [backend/.env.example](backend/.env.example) thành `backend/.env` nếu muốn cấu hình thêm **Gemini AI**, **Google/Facebook OAuth2**, **VNPay Sandbox**, hoặc **SQL Server**:
+```bash
+cp backend/.env.example backend/.env
 ```
-*(Nếu muốn chạy nhanh bằng SQLite mà không cần SQL Server, thêm `DB_MODE=sqlite` vào `.env`.)*
+*(Nếu bỏ qua bước này, ứng dụng vẫn chạy đầy đủ chức năng bán hàng, giỏ hàng, thanh toán COD, tài khoản, căng vợt, bảo hành, đổi trả và Admin bằng SQLite.)*
 
 ### 4. Khởi chạy ứng dụng
+**Linux / macOS:**
+```bash
+cd backend
+DB_MODE=sqlite python app.py
+```
+**Windows (PowerShell):**
 ```powershell
 cd backend
+$env:DB_MODE="sqlite"
 ..\.venv\Scripts\python.exe app.py
 ```
 Mở trình duyệt và truy cập: **[http://localhost:5000](http://localhost:5000)**

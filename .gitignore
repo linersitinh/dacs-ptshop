@@ -16,6 +16,8 @@ __pycache__/
 # Biến môi trường & Mật khẩu (CỰC KỲ QUAN TRỌNG)
 .env
 .env.*
+!.env.example
+!backend/.env.example
 
 # Cơ sở dữ liệu (Database)
 *.sqlite3
